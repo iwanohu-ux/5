@@ -29,6 +29,8 @@
   .kb .flat { color: var(--color-fg-muted); }
   .kb .caution { color: var(--color-warn); font-size: var(--cds-font-size-caption); white-space: normal; min-width: 12em; }
   .kb .dgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9em, 1fr)); gap: var(--cds-gap-xs) var(--cds-gap-md); padding-block: var(--cds-pad-xs); }
+  .kb tr.detail td > div { max-width: calc(100vw - 72px); }
+  .kb tr.detail td > div.long { padding-block: 2px; }
   .kb .dgrid b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
   .kb .chart { position: relative; min-height: 220px; }
   .kb .chart .tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; }
@@ -290,12 +292,22 @@
       ['50日線が横ばい以上', 50 * 0.99 * maPrev10 - s49],
       ['2ヶ月で−10%より上', 0.9 * c[n - 42]],
     ];
+    const close = c[n - 1];
     const [by, v] = conds.reduce((a, b) => (b[1] > a[1] ? b : a));
+    // 今の終値で条件を満たしていない銘柄は「下限」を出さない(50日線が大きく下向きだと、
+    // 1日で戻すのに現実にはありえない値段が計算上出てしまうため)。代わりに足りない条件を示す
+    if (v > close) {
+      const miss = [];
+      if (conds[0][1] > close) miss.push(`50日線の上(終値 $${conds[0][1].toFixed(2)} 以上、今から ${kbFmt.pct((conds[0][1] / close - 1) * 100)})`);
+      if (conds[1][1] > close) miss.push(conds[1][1] > close * 1.15 ? '50日線が下向き(1日では戻らない。数週間かかる)' : `50日線の向き(終値 $${conds[1][1].toFixed(2)} 以上)`);
+      if (conds[2][1] > close) miss.push(`2ヶ月で−10%より上(終値 $${conds[2][1].toFixed(2)} 以上)`);
+      return { buy_floor: null, floor_gap: null, floor_by: null, floor_stop: null, met: false, blocked: miss.join('・') };
+    }
     let atr = null;
     if (h && l) atr = d3.mean(d3.range(n - 22, n).map((i) => Math.max(h[i] - l[i], Math.abs(h[i] - c[i - 1]), Math.abs(l[i] - c[i - 1]))));
     const k = r.atr_mult || 3;
-    return { buy_floor: +v.toFixed(2), floor_gap: +((v / c[n - 1] - 1) * 100).toFixed(1), floor_by: by,
-             floor_stop: atr != null ? +(v - k * atr).toFixed(2) : null, met: v <= c[n - 1] };
+    return { buy_floor: +v.toFixed(2), floor_gap: +((v / close - 1) * 100).toFixed(1), floor_by: by,
+             floor_stop: atr != null ? +(v - k * atr).toFixed(2) : null, met: true, blocked: '' };
   };
   dash.calc('buyfloor', {
     inputs: ['report'],
@@ -386,13 +398,15 @@
         det.hidden = !open.has(r.symbol);
         const dtd = det.insertCell(); dtd.colSpan = cols.length;
         const grid = document.createElement('div'); grid.className = 'dgrid';
+        const longs = [];
         details(r).forEach(([k, v]) => {
           const item = document.createElement('div');
           const label = document.createElement('span'); label.textContent = k + ' ';
           const val = document.createElement('b'); val.textContent = v;
-          item.append(label, val); grid.append(item);
+          item.append(label, val);
+          if (String(v).length > 24) { item.className = 'long'; longs.push(item); } else grid.append(item);
         });
-        dtd.append(grid);
+        dtd.append(grid, ...longs);
         if (r.note) { const p = document.createElement('div'); p.textContent = 'メモ: ' + r.note; dtd.append(p); }
         const go = document.createElement('button'); go.type = 'button'; go.className = 'tolink'; go.textContent = 'チャートで見る';
         go.addEventListener('click', (e) => { e.stopPropagation(); if (window.kbChart && window.kbChart.open) window.kbChart.open(r.symbol); });
@@ -430,8 +444,8 @@
   kbTable('watchTable', '見張り', [
     { render: (td, r) => { const s = document.createElement('span'); s.className = 'sym'; s.textContent = r.symbol; td.append(s); } },
     { num: true, render: (td, r) => { td.textContent = kbFmt.usd(r.close); } },
-    { num: true, render: (td, r) => { const f = window.kbFloor(r); td.textContent = f ? kbFmt.usd(f.buy_floor) : '—'; } },
-    { num: true, render: (td, r) => { const f = window.kbFloor(r); td.textContent = f ? kbFmt.pct(f.floor_gap) : '—'; td.classList.add(f && f.met ? 'ok' : 'warn'); } },
+    { num: true, render: (td, r) => { const f = window.kbFloor(r); td.textContent = f && f.met ? kbFmt.usd(f.buy_floor) : '—'; } },
+    { num: true, render: (td, r) => { const f = window.kbFloor(r); td.textContent = f && f.met ? kbFmt.pct(f.floor_gap) : '未達'; td.classList.add(f && f.met ? 'ok' : 'warn'); } },
     pctCell('w1'), pctCell('m1'), pctCell('ma50_gap'),
     { render: (td, r) => td.append(pill(r.trend, kbFmt.trendClass(r.trend))) },
     { render: (td, r) => td.append(pill(r.status, r.status_level)) },
@@ -440,7 +454,7 @@
     ['前日比', kbFmt.pct(r.d1)], ['2ヶ月', kbFmt.pct(r.m2)], ['3ヶ月', kbFmt.pct(r.m3)],
     ['50日線の傾き', kbFmt.pct(r.ma50_slope)], ['高値からの下落', kbFmt.pct(r.from_high)],
     ['買うなら売りライン', (r.first_stop_pct ?? '—') + '%(' + r.atr_mult + '×ATR)'],
-    ...(() => { const f = window.kbFloor(r); return f ? [['下限を決めている条件', f.floor_by], ['下限で買ったときの売りライン', kbFmt.usd(f.floor_stop)]] : []; })(),
+    ...(() => { const f = window.kbFloor(r); return !f ? [] : f.met ? [['下限を決めている条件', f.floor_by], ['下限で買ったときの売りライン', kbFmt.usd(f.floor_stop)]] : [['足りない条件', f.blocked]]; })(),
   ]);
 </script>
 
@@ -730,7 +744,7 @@
       if (r.kind === '見張り') {
         add(r.status, r.status_level);
         const f = window.kbFloor(r);
-        if (f) add(f.met ? `買い条件の下限 ${kbFmt.usd(f.buy_floor)}(${kbFmt.pct(f.floor_gap)})` : `条件クリアには終値 ${kbFmt.usd(f.buy_floor)} 以上が必要(${kbFmt.pct(f.floor_gap)})`, 'ok');
+        if (f) add(f.met ? `買い条件の下限 ${kbFmt.usd(f.buy_floor)}(${kbFmt.pct(f.floor_gap)})` : `足りない条件: ${f.blocked}`, f.met ? 'ok' : 'warn');
         if (r.first_stop_pct != null) add(`今買うなら最初の売りライン ${kbFmt.usd(r.close * (1 + r.first_stop_pct / 100))}(${r.first_stop_pct}%)`, 'bad');
       }
       void d1;
@@ -768,7 +782,7 @@
       if (isDay) refs.push({ v: r.i_prev, label: '前日終値', color: 'var(--cds-chart-reference)', dash: '5 4' });
       if (hold && r.cost) refs.push({ v: r.cost, label: '買値', color: 'var(--color-warn)', dash: '2 3' });
       const fl = r.kind === '見張り' ? window.kbFloor(r) : null;
-      if (fl) {
+      if (fl && fl.met) {
         refs.push({ v: fl.buy_floor, label: '買い下限', color: 'var(--color-ok)', dash: '6 3' });
         if (fl.met) { lo = Math.min(lo, fl.buy_floor); hi = Math.max(hi, fl.buy_floor); }
       }
@@ -916,7 +930,7 @@
         const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = `1ヶ月 ${kbFmt.pct(m.r1m)} / 3ヶ月 ${kbFmt.pct(m.r3m)}`;
         const st = document.createElement('div'); st.className = 'sub ' + (r.status_level || ''); st.textContent = r.status || '';
         const risk = document.createElement('div'); risk.className = 'sub';
-        risk.textContent = [f ? `買い下限まで ${kbFmt.pct(f.floor_gap)}` : '', r.first_stop_pct != null ? `最初の売りライン ${r.first_stop_pct}%` : ''].filter(Boolean).join(' / ');
+        risk.textContent = [f && f.met ? `買い下限まで ${kbFmt.pct(f.floor_gap)}` : '', r.first_stop_pct != null ? `最初の売りライン ${r.first_stop_pct}%` : ''].filter(Boolean).join(' / ');
         const sp = spark(m.symbol, 63, 160, 34);
         b.append(top, sc, sub, sp, st, risk);
         b.addEventListener('click', () => open(m.symbol));
