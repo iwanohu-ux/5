@@ -99,18 +99,25 @@
   </section>
 
   <section class="card" id="hot" aria-labelledby="hot-h">
-    <h2 id="hot-h">いまの勢い</h2>
-    <p class="muted">勢い = 直近1ヶ月・3ヶ月・6ヶ月の値上がり率の平均。保有・見張り・SPYを勢いの強い順に並べています。カードや行を押すと、その銘柄のチャートが開きます。</p>
-    <h3 class="sub" id="hot-top-h">勢いトップ3</h3>
+    <h2 id="hot-h">保有: 買値からの成績</h2>
+    <p class="muted">1本の帯が1銘柄です。縦の線(0%)が買値。<b class="ok">●</b>が今、緑の目盛りが買ってからの最高値、赤の目盛りが売りライン。今と最高値の間の薄い部分は、最高値から返した利益です。帯を押すと「買ってから」のチャートが開きます。</p>
+    <p data-draw="holdSummary" data-source="holdperf">—</p>
+    <div class="chart" id="hold-bars" data-draw="holdBars" data-source="holdperf">—</div>
+  </section>
+
+  <section class="card" id="buyview" aria-labelledby="buyview-h">
+    <h2 id="buyview-h">見張り: 今から買うなら</h2>
+    <p class="muted">勢い = 直近1ヶ月・3ヶ月・6ヶ月の値上がり率の平均。買いのタイミング条件を満たしている銘柄を先に、勢いの強い順に並べています。カードや点、行を押すとチャートが開きます。</p>
+    <h3 class="sub" id="hot-top-h">今買うなら候補トップ3</h3>
     <div class="hot-cards" id="hot-top" data-draw="hotTop" data-source="momentum">—</div>
     <h3 class="sub" id="hot-map-h">勢いマップ(右上ほど熱い)</h3>
-    <p class="muted">横 = 3ヶ月の値上がり率、縦 = この1ヶ月の値上がり率。右上「上昇が続いている」、右下「失速」、左上「反発中」、左下「下落が続いている」。点を押すとチャートが開きます。</p>
+    <p class="muted">横 = 3ヶ月の値上がり率、縦 = この1ヶ月の値上がり率。右上「上昇が続いている」、右下「失速」、左上「反発中」、左下「下落が続いている」。灰色はSPY(相場全体)。</p>
     <div class="chart" id="hot-map" data-draw="hotMap" data-source="momentum">—</div>
     <h3 class="sub" id="hot-cool-h">失速中(3ヶ月は上げたのに、この1ヶ月は下げている)</h3>
     <p class="muted" data-draw="hotCool" data-source="momentum">—</p>
     <h3 class="sub" id="hot-heat-h">期間ごとの値上がり率(色が濃いほど大きく動いた。見出しを押すとその期間で並べ替え)</h3>
     <div class="scroll">
-      <table class="heat" id="hot-table" data-source="momentum" data-row-key="symbol" aria-label="期間ごとの値上がり率">
+      <table class="heat" id="hot-table" data-source="momentum" data-row-key="symbol" aria-label="見張り銘柄の期間ごとの値上がり率">
         <thead><tr>
           <th data-field="symbol">銘柄</th>
           <th class="num sortable" data-field="score" data-sort="score" aria-sort="descending">勢い</th>
@@ -137,6 +144,7 @@
         <button type="button" data-days="63" aria-pressed="false">3ヶ月</button>
         <button type="button" data-days="126" aria-pressed="false">6ヶ月</button>
         <button type="button" data-days="252" aria-pressed="false">1年</button>
+        <button type="button" data-days="-1" aria-pressed="false">買ってから</button>
       </div>
       <div class="seg" role="group" aria-label="見せ方" id="chart-mode">
         <button type="button" data-mode="cmp" aria-pressed="true">重ねて比べる</button>
@@ -153,6 +161,7 @@
       </div>
       <div class="chipgroup" data-draw="chartChips" data-source="report"></div>
       <p class="muted" data-note="days">期間の最初の日の終値を0%として、そこからの値上がり率を重ねています。値段の違う銘柄も同じ物差しで比べられます。線か名前を押すと、その銘柄が目立ちます。</p>
+      <p class="muted" data-note="buy" hidden>保有銘柄だけを、それぞれの買値を0%として、買った日からの損益の動きを重ねています。</p>
       <p class="muted" data-note="day" hidden>前の日の終値を0%として、最新の取引日(米国東部時間 9:30〜16:00)の5分ごとの動きを重ねています。線か名前を押すと、その銘柄が目立ちます。</p>
       <div class="bigchart" id="cmp-chart" data-draw="cmpChart" data-source="report">—</div>
       <h3 class="sub" id="cmp-rank-h">この期間の値上がり率(高い順)</h3>
@@ -506,7 +515,13 @@
     };
     C.colorOf = (r) => (r.kind === '相場' ? 'var(--color-fg-muted)' : C.PAL[rows.indexOf(r) % C.PAL.length]);
     // 1銘柄・1期間の足の並び。1日なら5分足、それ以外は日足
+    // 保有銘柄の買った日(売りラインの記録が始まる日)
+    C.entryIdx = (r) => (r.kind === '保有' && r.h_s ? r.h_s.findIndex((v) => v != null) : -1);
     C.points = (r, days) => {
+      if (days === -1) {
+        const e = C.entryIdx(r);
+        days = e >= 0 ? Math.max(1, r.h_d.length - 1 - e) : 63;
+      }
       if (days === 1) {
         if (!r.i_t || !r.i_c) return [];
         return r.i_t.map((t, i) => {
@@ -521,12 +536,13 @@
       }
       return out;
     };
-    C.base = (r, days, pts) => (days === 1 ? r.i_prev : (pts.find((p) => p.c != null) || {}).c);
+    C.base = (r, days, pts) => (days === 1 ? r.i_prev : days === -1 && r.kind === '保有' && r.cost ? r.cost : (pts.find((p) => p.c != null) || {}).c);
     C.ret = (r, days) => { const pts = C.points(r, days).filter((p) => p.c != null); const b = C.base(r, days, pts); return pts.length && b ? (pts[pts.length - 1].c / b - 1) * 100 : null; };
     C.axisStyle = (g) => { g.select('.domain').attr('stroke', 'var(--cds-chart-axis)'); g.selectAll('line').attr('stroke', 'var(--cds-chart-axis)'); };
     C.dayTicks = [30, 90, 150, 210, 270, 330, 390];
     C.dayFmt = (v) => Math.floor((v + 30) / 60) + 9 + '時';
     C.dateFmt = (days) => (days >= 126 ? d3.timeFormat('%-m月') : d3.timeFormat('%-m/%-d'));
+    C.inView = (r) => C.pick.has(r.symbol) && (C.days !== -1 || r.kind === '保有');
     // 指やマウスを当てた位置の値を出す
     C.hover = (el, svg, W, H, m, xOf, n, linesAt, onTap) => {
       const tip = d3.select(el).append('div').attr('class', 'tip').style('opacity', 0);
@@ -554,7 +570,8 @@
       document.querySelectorAll('#chart-style button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === C.style)));
       document.querySelectorAll('#chart-cmp').forEach((e) => { e.hidden = C.mode !== 'cmp'; });
       document.querySelectorAll('#chart-one').forEach((e) => { e.hidden = C.mode !== 'one'; });
-      document.querySelectorAll('[data-note="days"]').forEach((e) => { e.hidden = C.days === 1; });
+      document.querySelectorAll('[data-note="days"]').forEach((e) => { e.hidden = C.days === 1 || C.days === -1; });
+      document.querySelectorAll('[data-note="buy"]').forEach((e) => { e.hidden = C.days !== -1; });
       document.querySelectorAll('[data-note="day"]').forEach((e) => { e.hidden = C.days !== 1; });
       const r = (rows || []).find((q) => q.symbol === C.sel);
       const hold = !!(r && r.kind === '保有');
@@ -565,6 +582,7 @@
       document.querySelectorAll('[data-leg="floor"]').forEach((e) => { e.hidden = !(r && r.kind === '見張り'); });
       document.querySelectorAll('[data-leg="prev"]').forEach((e) => { e.hidden = C.days !== 1; });
     };
+    C.openBuy = (sym) => { C.days = -1; C.open(sym); };
     C.open = (sym) => { C.sel = sym; C.mode = 'one'; C.sync(); C.redraw(); document.querySelectorAll('#charts').forEach((e) => e.scrollIntoView({ behavior: 'smooth', block: 'start' })); };
     document.querySelectorAll('#chart-period button').forEach((b) => b.addEventListener('click', () => { C.days = +b.dataset.days; C.sync(); C.redraw(); }));
     document.querySelectorAll('#chart-mode button').forEach((b) => b.addEventListener('click', () => { C.mode = b.dataset.mode; C.sync(); C.redraw(); }));
@@ -607,12 +625,12 @@
       el.replaceChildren();
       if (!rows) { el.textContent = '—'; return; }
       const days = C.days, isDay = days === 1;
-      const series = rows.filter((r) => C.pick.has(r.symbol)).map((r) => {
+      const series = rows.filter(C.inView).map((r) => {
         const pts = C.points(r, days).filter((p) => p.c != null), b = C.base(r, days, pts);
         return { r, color: C.colorOf(r), pts: pts.map((p) => ({ x: p.x, label: p.label, v: b ? (p.c / b - 1) * 100 : null })) };
       }).filter((s) => s.pts.length);
       if (!series.length) { el.textContent = isDay ? '1日の動きのデータがありません' : '上のボタンで銘柄を選んでください'; return; }
-      const W = el.clientWidth || 340, H = 300, m = { t: 10, r: 84, b: 24, l: 44 };
+      const W = el.clientWidth || 340, H = 300, m = { t: 10, r: 84, b: 24, l: 50 };
       const allv = series.flatMap((s) => s.pts.map((p) => p.v)).filter((v) => v != null);
       const x = isDay ? d3.scaleLinear().domain([0, 390]).range([m.l, W - m.r])
         : d3.scaleTime().domain(d3.extent(series.flatMap((s) => s.pts.map((p) => p.x)))).range([m.l, W - m.r]);
@@ -654,7 +672,7 @@
       const rows = C.rows();
       el.replaceChildren();
       if (!rows) { el.textContent = '—'; return; }
-      const list = rows.filter((r) => C.pick.has(r.symbol)).map((r) => ({ r, v: C.ret(r, C.days) })).filter((a) => a.v != null).sort((a, b) => b.v - a.v);
+      const list = rows.filter(C.inView).map((r) => ({ r, v: C.ret(r, C.days) })).filter((a) => a.v != null).sort((a, b) => b.v - a.v);
       if (!list.length) { el.textContent = '—'; return; }
       const lo = Math.min(0, ...list.map((a) => a.v)), hi = Math.max(0, ...list.map((a) => a.v));
       const pos = (v) => ((v - lo) / ((hi - lo) || 1)) * 100;
@@ -704,7 +722,7 @@
       add(r.symbol, 'sym-n');
       add(kbFmt.usd(r.close), 'px');
       const d1 = add('前日比 ' + kbFmt.pct(r.d1), kbFmt.signClass(r.d1));
-      if (C.days !== 1) { const v = C.ret(r, C.days); add('この期間 ' + kbFmt.pct(v), kbFmt.signClass(v)); }
+      if (C.days !== 1 && !(C.days === -1 && r.kind === '保有')) { const v = C.ret(r, C.days); add('この期間 ' + kbFmt.pct(v), kbFmt.signClass(v)); }
       if (r.kind === '保有' && r.stop != null) {
         add(r.close < r.stop ? `売りライン ${kbFmt.usd(r.stop)} を割っています` : `売りライン ${kbFmt.usd(r.stop)} まで ${kbFmt.pct(r.stop_gap)}`, r.close < r.stop ? 'bad' : '');
         add('損益 ' + kbFmt.pct(r.pnl_pct), kbFmt.signClass(r.pnl_pct));
@@ -841,6 +859,19 @@
                score: parts.length ? +(d3.mean(parts)).toFixed(1) : null };
     }).sort((a, b) => (b.score ?? -1e9) - (a.score ?? -1e9)),
   });
+  dash.calc('holdperf', {
+    inputs: ['report'],
+    title: '保有: 買値からの成績',
+    description: '保有銘柄ごとの、買値からの損益、買ってからの最高値の時の損益、最高値からの下げ、売りラインまでの距離',
+    fn: (report) => report.filter((r) => r.kind === '保有' && r.cost).map((r) => {
+      const pct = (a, b) => (a != null && b ? +((a / b - 1) * 100).toFixed(1) : null);
+      const s = Array.isArray(r.h_s) ? r.h_s : (typeof r.h_s === 'string' && r.h_s.startsWith('[') ? JSON.parse(r.h_s) : null);
+      const e = s ? s.findIndex((v) => v != null) : -1;
+      return { symbol: r.symbol, cost: r.cost, close: r.close, pnl_pct: pct(r.close, r.cost), pnl_usd: r.pnl_usd,
+               peak_pct: pct(r.peak, r.cost), from_peak: pct(r.close, r.peak), stop_pct: pct(r.stop, r.cost),
+               stop_gap: r.stop_gap, broken: r.stop != null && r.close < r.stop, days_held: e >= 0 ? s.length - 1 - e : null };
+    }).sort((a, b) => (b.pnl_pct ?? -1e9) - (a.pnl_pct ?? -1e9)),
+  });
 </script>
 
 <script>
@@ -872,8 +903,10 @@
       el.replaceChildren();
       if (!d.data || !d.data.length) { el.textContent = '—'; return; }
       const report = dash.data('report').data || [];
-      d.data.filter((m) => m.kind !== '相場').slice(0, 3).forEach((m, i) => {
+      const okOf = (m) => ((report.find((q) => q.symbol === m.symbol) || {}).status_level === 'ok' ? 1 : 0);
+      d.data.filter((m) => m.kind === '見張り').sort((a, b) => okOf(b) - okOf(a) || (b.score ?? -1e9) - (a.score ?? -1e9)).slice(0, 3).forEach((m, i) => {
         const r = report.find((q) => q.symbol === m.symbol) || {};
+        const f = window.kbFloor ? window.kbFloor(r) : null;
         const b = document.createElement('button'); b.type = 'button'; b.className = 'hot-card';
         const top = document.createElement('div'); top.className = 'top';
         const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = m.symbol; nm.append(kindTag(m.kind));
@@ -882,8 +915,10 @@
         const sc = document.createElement('div'); sc.className = 'sc ' + kbFmt.signClass(m.score); sc.textContent = '勢い ' + kbFmt.pct(m.score);
         const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = `1ヶ月 ${kbFmt.pct(m.r1m)} / 3ヶ月 ${kbFmt.pct(m.r3m)}`;
         const st = document.createElement('div'); st.className = 'sub ' + (r.status_level || ''); st.textContent = r.status || '';
+        const risk = document.createElement('div'); risk.className = 'sub';
+        risk.textContent = [f ? `買い下限まで ${kbFmt.pct(f.floor_gap)}` : '', r.first_stop_pct != null ? `最初の売りライン ${r.first_stop_pct}%` : ''].filter(Boolean).join(' / ');
         const sp = spark(m.symbol, 63, 160, 34);
-        b.append(top, sc, sub, sp, st);
+        b.append(top, sc, sub, sp, st, risk);
         b.addEventListener('click', () => open(m.symbol));
         el.append(b);
       });
@@ -892,7 +927,7 @@
     dash.draw('hotMap', (el) => {
       const d = dash.data('momentum');
       el.replaceChildren();
-      const pts = (d.data || []).filter((m) => m.r3m != null && m.r1m != null);
+      const pts = (d.data || []).filter((m) => m.kind !== '保有' && m.r3m != null && m.r1m != null);
       if (!pts.length) { el.textContent = '—'; return; }
       const W = el.clientWidth || 340, H = Math.min(400, Math.max(300, W * (W < 500 ? 0.95 : 0.6))), m = { t: 14, r: 14, b: 30, l: 44 };
       const ext = (k) => { const e = d3.extent(pts, (p) => p[k]); const pad = (e[1] - e[0]) * 0.08 || 5; return [Math.min(e[0] - pad, -5), Math.max(e[1] + pad, 5)]; };
@@ -943,7 +978,7 @@
           .style('left', Math.max(0, Math.min(mx + 10, W - 260)) + 'px').style('top', Math.max(0, my - 34) + 'px');
       }).on('pointerleave', () => tip.style('opacity', 0));
       const lg = svg.append('g').attr('transform', `translate(${m.l + 6},${m.t + 28})`);
-      [['保有', 'var(--color-fg)'], ['見張り', 'var(--color-warn)'], ['SPY', 'var(--color-fg-muted)']].forEach(([t, c], i) => {
+      [['見張り', 'var(--color-warn)'], ['SPY', 'var(--color-fg-muted)']].forEach(([t, c], i) => {
         lg.append('circle').attr('cx', 4).attr('cy', i * 14).attr('r', 4).style('fill', c);
         lg.append('text').attr('x', 12).attr('y', i * 14 + 4).text(t);
       });
@@ -952,7 +987,7 @@
     dash.draw('hotCool', (el) => {
       const d = dash.data('momentum');
       if (!d.data || !d.data.length) { el.textContent = '—'; return; }
-      const cool = d.data.filter((m) => m.r3m != null && m.r1m != null && m.r3m > 10 && m.r1m < 0);
+      const cool = d.data.filter((m) => m.kind === '見張り' && m.r3m != null && m.r1m != null && m.r3m > 10 && m.r1m < 0);
       el.textContent = cool.length ? cool.map((m) => `${m.symbol}(3ヶ月 ${kbFmt.pct(m.r3m)} → 1ヶ月 ${kbFmt.pct(m.r1m)})`).join('、') : 'なし';
     });
 
@@ -968,7 +1003,7 @@
       const d = dash.data('momentum');
       tbody.replaceChildren();
       if (!d.data || !d.data.length) return;
-      const rows = d.data.slice().sort((a, b) => sortDir * ((a[sortKey] ?? -1e9) - (b[sortKey] ?? -1e9)));
+      const rows = d.data.filter((m) => m.kind !== '保有').sort((a, b) => sortDir * ((a[sortKey] ?? -1e9) - (b[sortKey] ?? -1e9)));
       rows.forEach((m) => {
         const tr = tbody.insertRow(); tr.className = 'main'; tr.dataset.key = m.symbol; tr.tabIndex = 0;
         const name = tr.insertCell(); const s = document.createElement('b'); s.textContent = m.symbol; name.append(s, kindTag(m.kind));
@@ -981,6 +1016,76 @@
         tr.addEventListener('click', () => open(m.symbol));
         tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(m.symbol); });
       });
+    });
+  })();
+</script>
+
+<script>
+  // 保有: 買値からの成績(買値・最高値・今・売りラインを1本の帯に)
+  (function () {
+    dash.draw('holdSummary', (el) => {
+      const d = dash.data('holdperf');
+      el.replaceChildren();
+      if (!d.data || !d.data.length) { el.textContent = '—'; return; }
+      const up = d.data.filter((h) => h.pnl_pct > 0), broken = d.data.filter((h) => h.broken);
+      const gave = d.data.filter((h) => h.peak_pct > 0 && h.from_peak != null).sort((a, b) => a.from_peak - b.from_peak)[0];
+      const add = (t, cls) => { const b = document.createElement('b'); if (cls) b.className = cls; b.textContent = t; el.append(b); };
+      el.append('買値より上: '); add(`${up.length}銘柄`, 'ok'); el.append(` / 下: `); add(`${d.data.length - up.length}銘柄`, 'bad');
+      el.append('。売りラインを割っている: '); add(`${broken.length}銘柄`, broken.length ? 'bad' : 'ok');
+      if (gave) { el.append('。最高値から一番下げているのは '); add(`${gave.symbol}(最高 ${kbFmt.pct(gave.peak_pct)} → 今 ${kbFmt.pct(gave.pnl_pct)})`); }
+      el.append('。');
+    });
+
+    dash.draw('holdBars', (el) => {
+      const d = dash.data('holdperf');
+      el.replaceChildren();
+      const rows = d.data || [];
+      if (!rows.length) { el.textContent = '—'; return; }
+      const W = el.clientWidth || 340, rowH = 40, m = { t: 8, r: 92, b: 26, l: 52 }, H = m.t + rows.length * rowH + m.b;
+      const vals = rows.flatMap((h) => [h.pnl_pct, h.peak_pct, h.stop_pct, 0]).filter((v) => v != null);
+      const x = d3.scaleLinear().domain(d3.extent(vals)).nice().range([m.l, W - m.r]);
+      const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`)
+        .attr('role', 'img').attr('aria-label', '保有銘柄ごとの、買値・最高値・今・売りラインの位置');
+      svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(W / 80))).tickFormat((v) => (v > 0 ? '+' : '') + v + '%')).call(window.kbChart.axisStyle);
+      svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', m.t).attr('y2', H - m.b).attr('stroke', 'var(--color-warn)').attr('stroke-dasharray', '2 3');
+      svg.append('text').attr('x', x(0)).attr('y', H - 2).attr('text-anchor', 'middle').style('fill', 'var(--color-warn)').text('買値');
+      const tip = d3.select(el).append('div').attr('class', 'tip').style('opacity', 0);
+      const g = svg.append('g').selectAll('g').data(rows).join('g')
+        .attr('transform', (h, i) => `translate(0,${m.t + i * rowH + rowH / 2})`).style('cursor', 'pointer')
+        .on('click', (e, h) => window.kbChart.openBuy(h.symbol))
+        .on('pointerenter pointermove', (e, h) => {
+          const [mx, my] = d3.pointer(e, el);
+          tip.style('opacity', 1).selectAll('div').data([
+            `${h.symbol} 買値 ${kbFmt.usd(h.cost)} → 今 ${kbFmt.usd(h.close)}`,
+            `損益 ${kbFmt.pct(h.pnl_pct)}(${kbFmt.signedUsd0(h.pnl_usd)})`,
+            `買ってからの最高 ${kbFmt.pct(h.peak_pct)} / 最高値から ${kbFmt.pct(h.from_peak)}`,
+            `売りライン 買値の${kbFmt.pct(h.stop_pct)}${h.broken ? '(割れている)' : ''}`,
+            h.days_held != null ? `保有 ${h.days_held}営業日` : '',
+          ].filter(Boolean)).join('div').text((t) => t);
+          const tw = tip.node().offsetWidth || 230;
+          tip.style('left', Math.max(0, Math.min(mx + 10, W - tw - 2)) + 'px').style('top', Math.max(0, my - 80) + 'px');
+        })
+        .on('pointerleave', () => tip.style('opacity', 0));
+      g.append('rect').attr('x', 0).attr('y', -rowH / 2).attr('width', W).attr('height', rowH).style('fill', 'transparent');
+      g.append('text').attr('x', 4).attr('y', 4).style('fill', 'var(--color-fg)').style('font-weight', '600').text((h) => h.symbol);
+      // 帯: 売りライン〜最高値の幅
+      g.append('line').attr('x1', (h) => x(Math.min(h.stop_pct ?? 0, h.pnl_pct, 0))).attr('x2', (h) => x(Math.max(h.peak_pct ?? 0, h.pnl_pct, 0)))
+        .attr('stroke', 'var(--cds-chart-axis)').attr('stroke-width', 2);
+      // 最高値から返した部分
+      g.filter((h) => h.peak_pct != null && h.peak_pct > h.pnl_pct).append('rect')
+        .attr('x', (h) => x(h.pnl_pct)).attr('width', (h) => Math.max(1, x(h.peak_pct) - x(h.pnl_pct))).attr('y', -5).attr('height', 10)
+        .style('fill', 'var(--color-fg-muted)').attr('opacity', 0.25);
+      // 最高値(緑)と売りライン(赤)の目盛り
+      g.filter((h) => h.peak_pct != null).append('line').attr('x1', (h) => x(h.peak_pct)).attr('x2', (h) => x(h.peak_pct)).attr('y1', -9).attr('y2', 9)
+        .attr('stroke', 'var(--color-ok)').attr('stroke-width', 2.5);
+      g.filter((h) => h.stop_pct != null).append('line').attr('x1', (h) => x(h.stop_pct)).attr('x2', (h) => x(h.stop_pct)).attr('y1', -9).attr('y2', 9)
+        .attr('stroke', 'var(--color-bad)').attr('stroke-width', 2.5);
+      // 今
+      g.append('circle').attr('cx', (h) => x(h.pnl_pct)).attr('r', 6)
+        .style('fill', (h) => (h.pnl_pct >= 0 ? 'var(--color-ok)' : 'var(--color-bad)')).style('stroke', (h) => (h.broken ? 'var(--color-bad)' : 'var(--color-panel)')).attr('stroke-width', 2);
+      g.append('text').attr('x', W - m.r + 6).attr('y', 4).style('fill', (h) => (h.pnl_pct >= 0 ? 'var(--color-ok)' : 'var(--color-bad)'))
+        .text((h) => kbFmt.pct(h.pnl_pct));
+      g.filter((h) => h.broken).append('text').attr('x', W - m.r + 6).attr('y', 16).style('fill', 'var(--color-bad)').style('font-size', '10px').text('売りライン割れ');
     });
   })();
 </script>
