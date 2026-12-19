@@ -65,6 +65,22 @@
   .kb .tolink { font: inherit; font-size: var(--cds-font-size-caption); margin-top: var(--cds-pad-xs); padding: 3px 10px; border-radius: 999px; border: 1px solid var(--color-border-line); background: transparent; color: var(--color-fg); cursor: pointer; }
   .kb [data-dash-source-state=refreshing] { opacity: .5; }
   .kb [hidden] { display: none !important; }
+  .kb .hot-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-sm); }
+  .kb .hot-card { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 2px; padding: var(--cds-pad-sm) var(--cds-pad-sm) var(--cds-pad-xs); border-radius: var(--cds-radius); border: 1px solid var(--color-border-line); background: var(--color-bg); min-width: 0; }
+  .kb .hot-card:hover, .kb .hot-card:focus-visible { border-color: var(--color-fg-muted); }
+  .kb .hot-card .top { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; }
+  .kb .hot-card .rank { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+  .kb .hot-card .nm { font-weight: var(--cds-font-weight-medium); font-size: var(--cds-font-size-heading); }
+  .kb .hot-card .sc { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); font-variant-numeric: tabular-nums; }
+  .kb .hot-card .sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+  .kb .hot-card svg { width: 100%; height: 34px; display: block; }
+  .kb table.heat td.h { text-align: right; font-variant-numeric: tabular-nums; padding: 6px 8px; }
+  .kb table.heat th.sortable { cursor: pointer; user-select: none; }
+  .kb table.heat th.sortable[aria-sort="descending"]::after { content: " ▼"; }
+  .kb table.heat th.sortable[aria-sort="ascending"]::after { content: " ▲"; }
+  .kb table.heat tr.main td:first-child { white-space: nowrap; }
+  .kb .tag { display: inline-block; font-size: 10px; padding: 0 5px; margin-left: 4px; border-radius: 999px; border: 1px solid var(--color-border-line); color: var(--color-fg-muted); vertical-align: 1px; }
+  .kb .spark { width: 90px; height: 24px; display: block; }
 </style>
 
 <div class="kb">
@@ -80,6 +96,35 @@
       <li><span class="lab">見張り</span><span>買いのタイミング条件をクリア: <b data-draw="watchok" data-source="summary" data-field="watch_ok" data-row="0">—</b>。そのうち急騰直後で注意: <b data-draw="watchhot" data-source="summary" data-field="watch_hot" data-row="0">—</b>。</span></li>
       <li><span class="lab">相場</span><span>SPY は <b data-draw="market" data-source="summary" data-field="market" data-row="0">—</b>。</span></li>
     </ul>
+  </section>
+
+  <section class="card" id="hot" aria-labelledby="hot-h">
+    <h2 id="hot-h">いまの勢い</h2>
+    <p class="muted">勢い = 直近1ヶ月・3ヶ月・6ヶ月の値上がり率の平均。保有・見張り・SPYを勢いの強い順に並べています。カードや行を押すと、その銘柄のチャートが開きます。</p>
+    <h3 class="sub" id="hot-top-h">勢いトップ3</h3>
+    <div class="hot-cards" id="hot-top" data-draw="hotTop" data-source="momentum">—</div>
+    <h3 class="sub" id="hot-map-h">勢いマップ(右上ほど熱い)</h3>
+    <p class="muted">横 = 3ヶ月の値上がり率、縦 = この1ヶ月の値上がり率。右上「上昇が続いている」、右下「失速」、左上「反発中」、左下「下落が続いている」。点を押すとチャートが開きます。</p>
+    <div class="chart" id="hot-map" data-draw="hotMap" data-source="momentum">—</div>
+    <h3 class="sub" id="hot-cool-h">失速中(3ヶ月は上げたのに、この1ヶ月は下げている)</h3>
+    <p class="muted" data-draw="hotCool" data-source="momentum">—</p>
+    <h3 class="sub" id="hot-heat-h">期間ごとの値上がり率(色が濃いほど大きく動いた。見出しを押すとその期間で並べ替え)</h3>
+    <div class="scroll">
+      <table class="heat" id="hot-table" data-source="momentum" data-row-key="symbol" aria-label="期間ごとの値上がり率">
+        <thead><tr>
+          <th data-field="symbol">銘柄</th>
+          <th class="num sortable" data-field="score" data-sort="score" aria-sort="descending">勢い</th>
+          <th class="num sortable" data-field="r1d" data-sort="r1d">1日</th>
+          <th class="num sortable" data-field="r1w" data-sort="r1w">1週間</th>
+          <th class="num sortable" data-field="r1m" data-sort="r1m">1ヶ月</th>
+          <th class="num sortable" data-field="r3m" data-sort="r3m">3ヶ月</th>
+          <th class="num sortable" data-field="r6m" data-sort="r6m">6ヶ月</th>
+          <th class="num sortable" data-field="r1y" data-sort="r1y">1年</th>
+          <th>3ヶ月の動き</th>
+        </tr></thead>
+        <tbody data-draw="hotTable"></tbody>
+      </table>
+    </div>
   </section>
 
   <section class="card" id="charts" aria-labelledby="charts-h">
@@ -775,6 +820,166 @@
         if (stopSeries && p.st != null) out.push('売りライン ' + kbFmt.usd(p.st));
         else if (trailSeries && trailSeries[i] != null) out.push('売りラインの目安 ' + kbFmt.usd(trailSeries[i]));
         return out;
+      });
+    });
+  })();
+</script>
+
+<script>
+  // いまの勢い: 期間ごとの値上がり率と勢い(1ヶ月・3ヶ月・6ヶ月の平均)
+  window.kbHist = (r) => { const v = r.h_c; if (Array.isArray(v)) return v; if (typeof v === 'string' && v.startsWith('[')) { try { return JSON.parse(v); } catch (e) { return null; } } return null; };
+  dash.calc('momentum', {
+    inputs: ['report'],
+    title: 'いまの勢い',
+    description: '各銘柄の終値の履歴から、期間ごとの値上がり率と、勢い(1ヶ月・3ヶ月・6ヶ月の値上がり率の平均)を出したもの',
+    fn: (report) => report.filter((r) => r.kind !== 'エラー').map((r) => {
+      const c = window.kbHist(r) || [];
+      const ret = (n) => (c.length > n && c[c.length - 1 - n] ? +((c[c.length - 1] / c[c.length - 1 - n] - 1) * 100).toFixed(1) : null);
+      const r1m = ret(21), r3m = ret(63), r6m = ret(126);
+      const parts = [r1m, r3m, r6m].filter((v) => v != null);
+      return { symbol: r.symbol, kind: r.kind, r1d: ret(1), r1w: ret(5), r1m, r3m, r6m, r1y: ret(c.length - 1),
+               score: parts.length ? +(d3.mean(parts)).toFixed(1) : null };
+    }).sort((a, b) => (b.score ?? -1e9) - (a.score ?? -1e9)),
+  });
+</script>
+
+<script>
+  (function () {
+    const heatBg = (v) => {
+      if (v == null) return '';
+      const a = Math.min(1, Math.abs(v) / 30) * 55 + 8;
+      return `color-mix(in srgb, ${v >= 0 ? 'var(--color-ok)' : 'var(--color-bad)'} ${a.toFixed(0)}%, transparent)`;
+    };
+    const spark = (sym, n, w, h) => {
+      const r = (dash.data('report').data || []).find((q) => q.symbol === sym);
+      const c = (r && window.kbHist(r) || []).slice(-(n + 1));
+      const svg = d3.create('svg').attr('class', 'spark').attr('viewBox', `0 0 ${w} ${h}`).attr('preserveAspectRatio', 'none').attr('aria-hidden', 'true');
+      if (c.length < 2) return svg.node();
+      const x = d3.scaleLinear().domain([0, c.length - 1]).range([1, w - 1]);
+      const y = d3.scaleLinear().domain(d3.extent(c)).range([h - 2, 2]);
+      const up = c[c.length - 1] >= c[0];
+      svg.append('path').attr('d', d3.area().x((v, i) => x(i)).y0(h).y1((v) => y(v))(c))
+        .style('fill', up ? 'var(--color-ok)' : 'var(--color-bad)').attr('opacity', 0.15);
+      svg.append('path').attr('d', d3.line().x((v, i) => x(i)).y((v) => y(v))(c)).attr('fill', 'none')
+        .style('stroke', up ? 'var(--color-ok)' : 'var(--color-bad)').attr('stroke-width', 1.5).attr('vector-effect', 'non-scaling-stroke');
+      return svg.node();
+    };
+    const open = (sym) => { if (window.kbChart && window.kbChart.open) window.kbChart.open(sym); };
+    const kindTag = (k) => { const t = document.createElement('span'); t.className = 'tag'; t.textContent = k; return t; };
+
+    dash.draw('hotTop', (el) => {
+      const d = dash.data('momentum');
+      el.replaceChildren();
+      if (!d.data || !d.data.length) { el.textContent = '—'; return; }
+      const report = dash.data('report').data || [];
+      d.data.filter((m) => m.kind !== '相場').slice(0, 3).forEach((m, i) => {
+        const r = report.find((q) => q.symbol === m.symbol) || {};
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'hot-card';
+        const top = document.createElement('div'); top.className = 'top';
+        const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = m.symbol; nm.append(kindTag(m.kind));
+        const rk = document.createElement('span'); rk.className = 'rank'; rk.textContent = `${i + 1}位`;
+        top.append(nm, rk);
+        const sc = document.createElement('div'); sc.className = 'sc ' + kbFmt.signClass(m.score); sc.textContent = '勢い ' + kbFmt.pct(m.score);
+        const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = `1ヶ月 ${kbFmt.pct(m.r1m)} / 3ヶ月 ${kbFmt.pct(m.r3m)}`;
+        const st = document.createElement('div'); st.className = 'sub ' + (r.status_level || ''); st.textContent = r.status || '';
+        const sp = spark(m.symbol, 63, 160, 34);
+        b.append(top, sc, sub, sp, st);
+        b.addEventListener('click', () => open(m.symbol));
+        el.append(b);
+      });
+    });
+
+    dash.draw('hotMap', (el) => {
+      const d = dash.data('momentum');
+      el.replaceChildren();
+      const pts = (d.data || []).filter((m) => m.r3m != null && m.r1m != null);
+      if (!pts.length) { el.textContent = '—'; return; }
+      const W = el.clientWidth || 340, H = Math.min(400, Math.max(300, W * (W < 500 ? 0.95 : 0.6))), m = { t: 14, r: 14, b: 30, l: 44 };
+      const ext = (k) => { const e = d3.extent(pts, (p) => p[k]); const pad = (e[1] - e[0]) * 0.08 || 5; return [Math.min(e[0] - pad, -5), Math.max(e[1] + pad, 5)]; };
+      const x = d3.scaleLinear().domain(ext('r3m')).range([m.l, W - m.r]);
+      const y = d3.scaleLinear().domain(ext('r1m')).range([H - m.b, m.t]);
+      const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`)
+        .attr('role', 'img').attr('aria-label', '3ヶ月と1ヶ月の値上がり率で銘柄を並べた勢いマップ');
+      // 4つの区画
+      const q = [
+        [x(0), m.t, W - m.r - x(0), y(0) - m.t, 'var(--color-ok)', '上昇が続いている', 'end', W - m.r - 4, m.t + 12],
+        [m.l, m.t, x(0) - m.l, y(0) - m.t, 'var(--color-warn)', '反発中', 'start', m.l + 4, m.t + 12],
+        [x(0), y(0), W - m.r - x(0), H - m.b - y(0), 'var(--color-warn)', '失速', 'end', W - m.r - 4, H - m.b - 6],
+        [m.l, y(0), x(0) - m.l, H - m.b - y(0), 'var(--color-bad)', '下落が続いている', 'start', m.l + 4, H - m.b - 6],
+      ];
+      q.forEach(([qx, qy, qw, qh, col, label, anchor, tx, ty]) => {
+        if (qw > 0 && qh > 0) svg.append('rect').attr('x', qx).attr('y', qy).attr('width', qw).attr('height', qh).style('fill', col).attr('opacity', 0.07);
+        svg.append('text').attr('x', tx).attr('y', ty).attr('text-anchor', anchor).style('fill', col).attr('opacity', 0.9).text(label);
+      });
+      svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(3, Math.floor(W / 80))).tickFormat((v) => v + '%')).call(window.kbChart.axisStyle);
+      svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat((v) => v + '%')).call(window.kbChart.axisStyle);
+      svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', m.t).attr('y2', H - m.b).attr('stroke', 'var(--cds-chart-reference)');
+      svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0)).attr('stroke', 'var(--cds-chart-reference)');
+      svg.append('text').attr('x', W - m.r).attr('y', H - 2).attr('text-anchor', 'end').text('3ヶ月 →');
+      svg.append('text').attr('x', 2).attr('y', m.t - 4).text('↑ 1ヶ月');
+      const col = (p) => (p.kind === '保有' ? 'var(--color-fg)' : p.kind === '相場' ? 'var(--color-fg-muted)' : 'var(--color-warn)');
+      const g = svg.append('g').selectAll('g').data(pts).join('g').style('cursor', 'pointer')
+        .attr('transform', (p) => `translate(${x(p.r3m)},${y(p.r1m)})`)
+        .on('click', (e, p) => open(p.symbol));
+      g.append('circle').attr('r', (p) => (p.kind === '保有' ? 6 : 5)).style('fill', col).style('stroke', 'var(--color-panel)').attr('stroke-width', 1.5);
+      // 名前: 点の右・左・上・下のうち、ほかの名前や点と重ならない位置に置く
+      const boxes = pts.map((p) => ({ x0: x(p.r3m) - 6, x1: x(p.r3m) + 6, y0: y(p.r1m) - 6, y1: y(p.r1m) + 6 }));
+      const hit = (b) => boxes.some((o) => b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0);
+      const labels = pts.slice().sort((a, b) => (a.kind === '保有' ? -1 : 1) - (b.kind === '保有' ? -1 : 1)).map((p) => {
+        const px = x(p.r3m), py = y(p.r1m), w = p.symbol.length * 7.5 + 2, h = 11;
+        const cands = [[px + 8, py + 4, 'start'], [px - 8, py + 4, 'end'], [px, py - 9, 'middle'], [px, py + 16, 'middle'],
+                       [px + 8, py - 8, 'start'], [px + 8, py + 15, 'start'], [px - 8, py - 8, 'end'], [px - 8, py + 15, 'end']];
+        const box = ([lx, ly, a]) => { const x0 = a === 'start' ? lx : a === 'end' ? lx - w : lx - w / 2; return { x0, x1: x0 + w, y0: ly - h + 2, y1: ly + 2 }; };
+        let pick = cands.find((c) => { const b = box(c); return b.x0 >= 0 && b.x1 <= W && !hit(b); }) || cands[0];
+        boxes.push(box(pick));
+        return { p, x: pick[0], y: pick[1], a: pick[2] };
+      });
+      svg.append('g').selectAll('text').data(labels).join('text').attr('x', (l) => l.x).attr('y', (l) => l.y).attr('text-anchor', (l) => l.a)
+        .style('fill', (l) => col(l.p)).style('cursor', 'pointer').text((l) => l.p.symbol).on('click', (e, l) => open(l.p.symbol));
+      const tip = d3.select(el).append('div').attr('class', 'tip').style('opacity', 0);
+      g.on('pointerenter', (e, p) => {
+        const [mx, my] = d3.pointer(e, el);
+        tip.style('opacity', 1).text(`${p.symbol}(${p.kind}) 3ヶ月 ${kbFmt.pct(p.r3m)} / 1ヶ月 ${kbFmt.pct(p.r1m)} / 勢い ${kbFmt.pct(p.score)}`)
+          .style('left', Math.max(0, Math.min(mx + 10, W - 260)) + 'px').style('top', Math.max(0, my - 34) + 'px');
+      }).on('pointerleave', () => tip.style('opacity', 0));
+      const lg = svg.append('g').attr('transform', `translate(${m.l + 6},${m.t + 28})`);
+      [['保有', 'var(--color-fg)'], ['見張り', 'var(--color-warn)'], ['SPY', 'var(--color-fg-muted)']].forEach(([t, c], i) => {
+        lg.append('circle').attr('cx', 4).attr('cy', i * 14).attr('r', 4).style('fill', c);
+        lg.append('text').attr('x', 12).attr('y', i * 14 + 4).text(t);
+      });
+    });
+
+    dash.draw('hotCool', (el) => {
+      const d = dash.data('momentum');
+      if (!d.data || !d.data.length) { el.textContent = '—'; return; }
+      const cool = d.data.filter((m) => m.r3m != null && m.r1m != null && m.r3m > 10 && m.r1m < 0);
+      el.textContent = cool.length ? cool.map((m) => `${m.symbol}(3ヶ月 ${kbFmt.pct(m.r3m)} → 1ヶ月 ${kbFmt.pct(m.r1m)})`).join('、') : 'なし';
+    });
+
+    let sortKey = 'score', sortDir = -1;
+    document.querySelectorAll('#hot-table th.sortable').forEach((th) => th.addEventListener('click', () => {
+      const k = th.dataset.sort;
+      if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = -1; }
+      document.querySelectorAll('#hot-table th.sortable').forEach((t) => t.setAttribute('aria-sort', t.dataset.sort === sortKey ? (sortDir < 0 ? 'descending' : 'ascending') : 'none'));
+      dash.draw('hotTable');
+    }));
+
+    dash.draw('hotTable', (tbody) => {
+      const d = dash.data('momentum');
+      tbody.replaceChildren();
+      if (!d.data || !d.data.length) return;
+      const rows = d.data.slice().sort((a, b) => sortDir * ((a[sortKey] ?? -1e9) - (b[sortKey] ?? -1e9)));
+      rows.forEach((m) => {
+        const tr = tbody.insertRow(); tr.className = 'main'; tr.dataset.key = m.symbol; tr.tabIndex = 0;
+        const name = tr.insertCell(); const s = document.createElement('b'); s.textContent = m.symbol; name.append(s, kindTag(m.kind));
+        ['score', 'r1d', 'r1w', 'r1m', 'r3m', 'r6m', 'r1y'].forEach((k) => {
+          const td = tr.insertCell(); td.className = 'h'; td.textContent = kbFmt.pct(m[k]);
+          td.style.background = heatBg(k === 'r1d' ? (m[k] ?? 0) * 3 : k === 'r1w' ? (m[k] ?? 0) * 2 : m[k]);
+          if (k === 'score') td.style.fontWeight = '600';
+        });
+        const sp = tr.insertCell(); sp.append(spark(m.symbol, 63, 90, 24));
+        tr.addEventListener('click', () => open(m.symbol));
+        tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(m.symbol); });
       });
     });
   })();
