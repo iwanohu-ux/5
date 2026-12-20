@@ -20,6 +20,7 @@
     {"symbol": "NXT",  "shares": 1,  "cost": 105.00, "entry": "2026-11-09", "cik": 1852131},
     {"symbol": "HNGE", "shares": 1,  "cost": 125.00, "entry": "2026-11-11", "cik": 1673743}
   ],
+  "stop_alerts": ["P", "HNGE"],
   "sold": [],
   "watchlist": [
     {"symbol": "LOAR", "note": "指値$62×5株を注文中(11/14発注、12/24まで・未約定)", "cik": 2000178},
