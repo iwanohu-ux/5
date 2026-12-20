@@ -70,5 +70,3 @@ python3 dashboard_data.py --out dashboard.json
 python3 stops.py --mode auto   # 正午前なら朝、以降なら夜。取引のない日は SKIP
 ```
 通知する銘柄は config.json の `"stop_alerts": ["HNGE", "P"]` のように選ぶ(書かなければ保有銘柄すべて)。
-```
-```
