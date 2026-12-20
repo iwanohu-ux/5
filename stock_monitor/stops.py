@@ -15,6 +15,7 @@
   python3 stops.py --mode evening   # 夜: 取引開始前の確認用(同じ値段)
   python3 stops.py --mode auto      # 日本時間の正午前なら朝、正午以降なら夜。取引のない日は SKIP とだけ出す
 出力は毎回出す(通知用)。注文は出さない。
+通知する銘柄は config.json の "stop_alerts"(銘柄の一覧)で選ぶ。書いていなければ保有銘柄すべて。
 """
 import argparse
 import datetime as dt
@@ -90,7 +91,9 @@ def main():
 
     lines, changed, broken_any, errors = [], [], [], []
     asof = None
-    for h in cfg["holdings"]:
+    pick = cfg.get("stop_alerts")
+    targets = [h for h in cfg["holdings"] if pick is None or h["symbol"] in pick]
+    for h in targets:
         sym = h["symbol"]
         start = (dt.date.fromisoformat(h["entry"]) - dt.timedelta(days=60)).isoformat()
         try:
@@ -132,6 +135,9 @@ def main():
         lines.append(head + "\n    " + "\n    ".join(parts))
 
     title = "【逆指値の値段 朝】" if a.mode == "morning" else "【逆指値の確認 夜・取引開始前】"
+    if not targets:
+        print("SKIP: 通知する銘柄がない(stop_alerts が空)")
+        return
     summary = [f"{title}{asof or ''}の終値で計算",
                "引き上げあり: " + (", ".join(changed) if changed else "なし") + " → SBIの逆指値を新しい値段に",
                "ルール上は売り(売りライン割れ): " + (", ".join(broken_any) if broken_any else "なし")]
